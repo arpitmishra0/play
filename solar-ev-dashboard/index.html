@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solar & EV Charging</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a calm control-room readout; the finding first, numbers you can act on.
+   IDEA: the house's own energy meter panel — power flowing between sun, home, car and grid.
+   PICTURE: a live flow diagram, line thickness and motion carry kW.
+   COLOUR and TYPE: white / night #0e1116, solar yellow leads, home blue, EV aqua, grid in ink; Figtree 800 + Figtree.
+   LAYOUT: title, flow diagram beside KPI rows, then the day chart, chargers, week, sessions. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0e1116);--panel:light-dark(#f4f5f7,#161a21);--line:light-dark(#e2e4e8,#262b34);
+--ink:light-dark(#16181d,#eef0f3);--mute:light-dark(#5d6470,#9aa1ad);--sol:light-dark(#f2a600,#d28e05);--home:light-dark(#257de0,#338ced);
+--ev:light-dark(#00b894,#00a888);--good:light-dark(#0a7d1e,#0aac23);--warn:light-dark(#9a6a00,#fbb315)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(24px,4vw,56px) max(5vw,16px)}.wrap{max-width:1240px;margin:0 auto}
+h1{font-weight:800;font-size:clamp(28px,4.2vw,46px);line-height:1.05;margin:0 0 10px;text-wrap:balance}
+h2{font-size:22px;font-weight:800;margin:0 0 4px}.sub{color:var(--mute);margin:0 0 18px;font-size:15px}
+.top{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;color:var(--mute);font-size:14px;margin-bottom:6px}
+.live{display:inline-flex;align-items:center;gap:6px}.live i{width:8px;height:8px;border-radius:50%;background:var(--good)}
+.hero{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:24px;margin-top:22px}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}
+.flow{background:var(--panel);border-radius:16px;min-height:380px}
+.kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-content:start}
+.k{background:var(--panel);border-radius:14px;padding:14px 16px}.k b{display:block;font-size:clamp(24px,3vw,32px);font-weight:800;line-height:1.1;white-space:nowrap}
+.k span{color:var(--mute);font-size:14px}.k small{display:block;font-size:13px;color:var(--mute);margin-top:2px}
+.sw{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:baseline}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;color:var(--mute);margin-bottom:8px}
+.dash{display:inline-block;width:16px;border-top:2px dashed var(--ink);margin-right:6px;vertical-align:middle}
+#day{min-height:320px}.tip{position:absolute;pointer-events:none;background:var(--bg);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:13px;box-shadow:0 6px 20px #0002;white-space:nowrap;display:none;z-index:2}
+.chargers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px}
+.ch{border:1px solid var(--line);border-radius:16px;padding:18px}.ch header{display:flex;justify-content:space-between;gap:8px;align-items:baseline;flex-wrap:wrap}
+.ch h3{margin:0;font-size:18px}.st{font-size:14px;font-weight:600;white-space:nowrap}
+.row3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}.row3 b{display:block;font-size:22px;white-space:nowrap}.row3 span{font-size:13px;color:var(--mute)}
+.meter{height:12px;background:var(--line);border-radius:6px;position:relative;overflow:hidden}.meter i{position:absolute;inset:0 auto 0 0;background:var(--ev);border-radius:6px 4px 4px 6px}
+.meter u{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--ink)}
+.seg{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+button{font:inherit;font-size:15px;min-height:44px;padding:0 14px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid var(--home);outline-offset:2px}
+label.t{display:flex;gap:10px;align-items:center;margin-top:12px;font-size:14px;color:var(--mute)}input[type=range]{flex:1;accent-color:var(--ev);min-height:44px}
+.week{display:grid;gap:10px}.wd{display:grid;grid-template-columns:3.2em minmax(0,1fr) 7.5em;gap:10px;align-items:center;font-size:14px}
+.bars{display:grid;gap:3px}.bars i{display:block;height:10px;border-radius:2px 4px 4px 2px}.wd em{font-style:normal;text-align:right;color:var(--mute);white-space:nowrap}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:32px}
+table{width:100%;border-collapse:collapse;font-size:15px}th,td{padding:9px 8px;border-bottom:1px solid var(--line);text-align:left}th{color:var(--mute);font-weight:600;font-size:13px}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+details{border-top:1px solid var(--line);padding-top:14px}summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+textarea{width:100%;min-height:140px;font:14px/1.4 ui-monospace,monospace;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--ink)}
+.note{font-size:13px;color:var(--mute)}
+pre,.scroll{overflow-x:auto}
+@media(max-width:860px){.hero,.cols{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mute)}.stack td:empty{display:none}.flow{min-height:320px}}
+@media(prefers-reduced-motion:reduce){.flowline{animation:none!important}}
+@keyframes run{to{stroke-dashoffset:-24}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+<section class="band"><div class="wrap">
+  <div class="top"><span class="live"><i></i><span id="clock">Live</span></span><span>10 kWp rooftop array · 2 chargers · sample data</span></div>
+  <h1 id="title">Solar & EV charging</h1>
+  <p class="sub" id="lede"></p>
+  <div class="hero">
+    <div class="fig flow" id="flow" role="img" aria-label="Live power flow between solar, home, EV chargers and grid"></div>
+    <div class="kpis" id="kpis"></div>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <h2>Today's power, every 15 minutes</h2>
+  <p class="sub">Solar output against what the home and cars drew. The gap is the grid.</p>
+  <div class="legend"><span><i class="sw" style="background:var(--sol)"></i>Solar</span><span><i class="sw" style="background:var(--home)"></i>Home</span><span><i class="sw" style="background:var(--ev)"></i>EV charging (on top of home)</span><span><i class="dash"></i>Grid import</span></div>
+  <div class="fig" id="day"><div class="tip" id="tip"></div></div>
+</div></section>
+
+<section class="band" style="background:var(--panel)"><div class="wrap">
+  <h2>Chargers</h2>
+  <p class="sub">Solar only waits for surplus; Solar + grid tops up at minimum 1.4 kW; Fast runs at the 7.4 kW limit.</p>
+  <div class="chargers" id="chargers"></div>
+</div></section>
+
+<section class="band"><div class="wrap cols">
+  <div>
+    <h2>Last 7 days</h2>
+    <p class="sub">Generated vs used, kWh</p>
+    <div class="legend"><span><i class="sw" style="background:var(--sol)"></i>Generated</span><span><i class="sw" style="background:var(--home)"></i>Used (home + EV)</span></div>
+    <div class="week" id="week"></div>
+  </div>
+  <div>
+    <h2>Recent charging sessions</h2>
+    <p class="sub">Solar share is the part of each session covered by the panels.</p>
+    <table class="stack"><thead><tr><th>Date</th><th>Charger</th><th class="n">Energy</th><th class="n">Solar</th><th class="n">Cost</th></tr></thead><tbody id="sess"></tbody></table>
+  </div>
+</div></section>
+
+<section class="band" style="padding-top:0"><div class="wrap">
+  <details><summary>Use your own data</summary>
+    <p class="note">Paste today's readings as CSV with a header: <code>time,solar_kw,home_kw,ev_kw</code> (time as HH:MM). Rows replace the sample day; the chargers keep simulating.</p>
+    <textarea id="csv" spellcheck="false" placeholder="time,solar_kw,home_kw,ev_kw&#10;06:00,0.1,0.6,0&#10;06:15,0.3,0.7,0"></textarea>
+    <p><button id="load">Load data</button> <button id="reset">Back to sample</button> <span class="note" id="msg"></span></p>
+  </details>
+  <p class="note">All figures are simulated sample data, refreshed every 5 seconds. Tariff assumed: import 0.30, export 0.08 per kWh.</p>
+</div></section>
+
+<script>
+{
+const $=id=>document.getElementById(id),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const f1=x=>x.toFixed(1),IMP=.30,EXP=.08;
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const now=new Date(),nowIdx=Math.min(95,Math.floor((now.getHours()*60+now.getMinutes())/15));
+const cloud=Array.from({length:96},()=>rnd());
+function solarAt(h,i){if(h<6.6||h>17.8)return 0;const x=(h-12.2)/3.1;let v=8.4*Math.exp(-x*x);if(cloud[i]>.82)v*=.45+cloud[i]*.3;return Math.max(0,v)}
+function homeAt(h){return .42+1.3*Math.exp(-(((h-7.5)/.9)**2))+2.2*Math.exp(-(((h-19.3)/1.4)**2))+.35*Math.exp(-(((h-13)/2)**2))+rnd()*.25}
+let chargers=[
+ {id:'drive',name:'Driveway',car:'Hatchback · 58 kWh',mode:'solar',soc:46,target:80,cap:58,on:true},
+ {id:'garage',name:'Garage',car:'SUV · 82 kWh',mode:'sched',soc:71,target:90,cap:82,on:true}];
+try{const s=JSON.parse(localStorage.getItem('sev-ch')||'null');if(s)s.forEach((c,i)=>chargers[i]&&Object.assign(chargers[i],{mode:c.mode,target:c.target,on:c.on}))}catch(e){}
+const save=()=>{try{localStorage.setItem('sev-ch',JSON.stringify(chargers))}catch(e){}};
+let day=[],custom=false;
+function build(){seed=7;day=[];for(let i=0;i<=nowIdx;i++){const h=i/4,s=solarAt(h,i),home=homeAt(h);
+ let ev=0;if(h<4)ev+=7.4;const sur=s-home;if(h>=10&&h<15.5&&sur>1.4)ev+=Math.min(7.4,sur);day.push({t:i,s,home,ev})}}
+build();
+function power(c,p){const sur=p.s-p.home;if(!c.on||c.soc>=c.target)return 0;
+ if(c.mode==='fast')return 7.4;if(c.mode==='solar')return sur>1.4?Math.min(7.4,sur):0;if(c.mode==='mix')return Math.min(7.4,Math.max(1.4,sur));
+ const h=new Date().getHours();return h<5?7.4:0}
+function totals(){let S=0,H=0,E=0,imp=0,exp=0,evSol=0;for(const p of day){const q=.25,use=p.home+p.ev,g=use-p.s;S+=p.s*q;H+=p.home*q;E+=p.ev*q;
+ if(g>0)imp+=g*q;else exp+=-g*q;evSol+=Math.min(p.ev,Math.max(0,p.s-p.home))*q}const U=H+E;return{S,H,E,U,imp,exp,self:U?(U-imp)/U:0,evSol:E?evSol/E:0,save:(U-imp)*IMP+exp*EXP}}
+function hm(i){const m=i*15;return String(Math.floor(m/60)).padStart(2,'0')+':'+String(m%60).padStart(2,'0')}
+function render(){
+ const cur=day[day.length-1]||{s:0,home:0,ev:0},T=totals();
+ cur.ev=custom?cur.ev:chargers.reduce((a,c)=>a+(c.kw=power(c,cur)),0);
+ const grid=cur.home+cur.ev-cur.s;
+ $('clock').textContent='Live · '+new Date().toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+ $('title').textContent=T.U?`Solar covered ${Math.round(T.self*100)}% of today's energy`:'Waiting for today’s first readings';
+ $('lede').textContent=`${f1(T.S)} kWh generated, ${f1(T.U)} kWh used. ${Math.round(T.evSol*100)}% of the ${f1(T.E)} kWh put into the cars came from the roof. `+(grid<0?`Right now ${f1(-grid)} kW is going back to the grid.`:`Right now the grid supplies ${f1(grid)} kW.`);
+ const K=[['Solar now',f1(cur.s)+' kW',`${f1(T.S)} kWh today`,'--sol'],['Home now',f1(cur.home)+' kW',`${f1(T.H)} kWh today`,'--home'],
+  ['EV charging now',f1(cur.ev)+' kW',`${f1(T.E)} kWh today`,'--ev'],[grid<0?'Exporting':'Importing',f1(Math.abs(grid))+' kW',`${f1(T.imp)} in · ${f1(T.exp)} out kWh`,null],
+  ['Self-sufficiency',Math.round(T.self*100)+'%','share of use not bought',null],['Saved today',T.save.toFixed(2),'vs buying it all from the grid',null]];
+ $('kpis').innerHTML=K.map(k=>`<div class="k"><span>${k[3]?`<i class="sw" style="background:var(${k[3]})"></i>`:''}${k[0]}</span><b>${k[1]}</b><small>${k[2]}</small></div>`).join('');
+ drawFlow(cur,grid);drawDay();renderChargers();}
+/* flow diagram */
+let lastFlow=null;const fl=$('flow');
+function drawFlow(cur,grid){lastFlow=[cur,grid];const W=fl.clientWidth,H=fl.clientHeight,sm=W<460;
+ const N={sol:[W*.5,H*.2],home:[W*.5,H*.62],ev:[W*.84,H*.62],grid:[W*.16,H*.62]};
+ const link=(a,b,kw,col,lbl)=>{const on=kw>.05,w=on?Math.min(14,2+kw*1.4):2,d=`M${N[a][0]},${N[a][1]}L${N[b][0]},${N[b][1]}`;
+  return `<path d="${d}" stroke="var(--line)" stroke-width="${w+4}" stroke-linecap="round" fill="none"/>`+(on?`<path class="flowline" d="${d}" stroke="${col}" stroke-width="${w}" stroke-linecap="round" fill="none" stroke-dasharray="2 10" style="animation:run ${Math.max(.35,2.4-kw*.25)}s linear infinite"/>`:'')};
+ const sun=Math.max(0,cur.s-0),toHome=Math.min(cur.s,cur.home+cur.ev),solarToEv=Math.min(cur.ev,Math.max(0,cur.s-cur.home));
+ const node=(k,r,fill,name,val)=>{const[x,y]=N[k];return `<circle cx="${x}" cy="${y+4}" r="${r}" fill="#0000001a"/><circle cx="${x}" cy="${y}" r="${r}" fill="${fill}"/><circle cx="${x}" cy="${y}" r="${r-5}" fill="none" stroke="#ffffff55" stroke-width="2"/>
+  <text x="${x}" y="${y+r+22}" text-anchor="middle" font-size="${sm?13:15}" fill="var(--mute)">${name}</text><text x="${x}" y="${y+r+(sm?40:44)}" text-anchor="middle" font-size="${sm?16:20}" font-weight="800" fill="var(--ink)">${val}</text>`};
+ const r=sm?24:32;
+ let s=`<svg viewBox="0 0 ${W} ${H}" aria-hidden="true">`;
+ s+=link('sol','home',sun,'var(--sol)')+link('home','ev',cur.ev,solarToEv>0?'var(--sol)':'var(--ink)')+link('grid','home',Math.abs(grid),grid<0?'var(--sol)':'var(--ink)');
+ if(grid<0)s=s.replace(`M${N.grid[0]},${N.grid[1]}L${N.home[0]},${N.home[1]}`,`M${N.home[0]},${N.home[1]}L${N.grid[0]},${N.grid[1]}`).replace(`M${N.grid[0]},${N.grid[1]}L${N.home[0]},${N.home[1]}`,`M${N.home[0]},${N.home[1]}L${N.grid[0]},${N.grid[1]}`);
+ const [sx,sy]=N.sol;for(let a=0;a<8;a++){const t=a*Math.PI/4;s+=`<line x1="${sx+Math.cos(t)*(r+6)}" y1="${sy+Math.sin(t)*(r+6)}" x2="${sx+Math.cos(t)*(r+14)}" y2="${sy+Math.sin(t)*(r+14)}" stroke="var(--sol)" stroke-width="3" stroke-linecap="round"/>`}
+ s+=node('home',r,'var(--home)','Home',f1(cur.home)+' kW')+node('ev',r,'var(--ev)','EV chargers',f1(cur.ev)+' kW')+node('grid',r,'var(--mute)',grid<0?'Grid (export)':'Grid (import)',f1(Math.abs(grid))+' kW');
+ s+=`<circle cx="${sx}" cy="${sy}" r="${r}" fill="var(--sol)"/><circle cx="${sx}" cy="${sy}" r="${r-5}" fill="none" stroke="#ffffff66" stroke-width="2"/>
+ <text x="${sx+r+22}" y="${sy-4}" font-size="${sm?13:15}" fill="var(--mute)">Solar</text><text x="${sx+r+22}" y="${sy+(sm?14:18)}" font-size="${sm?16:20}" font-weight="800" fill="var(--ink)">${f1(cur.s)} kW</text>`;
+ fl.innerHTML=s+'</svg>'}
+const roF=new ResizeObserver(()=>lastFlow&&drawFlow(...lastFlow));roF.observe(fl);
+/* day chart */
+const dc=$('day'),tip=$('tip');let geo=null;
+function drawDay(){const W=dc.clientWidth,H=dc.clientHeight,sm=W<520,L=sm?30:40,R=10,Tp=10,B=26,pw=W-L-R,ph=H-Tp-B;
+ const mx=Math.max(4,...day.map(p=>Math.max(p.s,p.home+p.ev)))*1.08,x=i=>L+i/95*pw,y=v=>Tp+ph-v/mx*ph;
+ const pts=(f)=>day.map(p=>`${x(p.t).toFixed(1)},${y(f(p)).toFixed(1)}`).join(' ');
+ const area=(top,bot)=>day.length?`M${pts(top)} L${day.slice().reverse().map(p=>`${x(p.t).toFixed(1)},${y(bot(p)).toFixed(1)}`).join(' ')}Z`:'';
+ let s=`<svg aria-label="Power over the day">`,step=mx>8?2:1;
+ for(let v=0;v<=mx;v+=step){if(sm&&v%(step*2))continue;s+=`<line x1="${L}" x2="${W-R}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${L-6}" y="${y(v)+4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}</text>`}
+ for(let h=0;h<=24;h+=sm?6:3)s+=`<text x="${x(h*4-(h==24?1:0))}" y="${H-6}" text-anchor="${h==24?'end':'middle'}" font-size="12" fill="var(--mute)">${String(h%24).padStart(2,'0')}:00</text>`;
+ s+=`<text x="${L}" y="${Tp+2}" dy="-0" font-size="12" fill="var(--mute)" dx="4">kW</text>`;
+ if(day.length>1){s+=`<path d="${area(p=>p.s,()=>0)}" fill="var(--sol)" opacity=".28"/><polyline points="${pts(p=>p.s)}" fill="none" stroke="var(--sol)" stroke-width="2"/>`;
+  s+=`<path d="${area(p=>p.home+p.ev,p=>p.home)}" fill="var(--ev)" opacity=".55"/><polyline points="${pts(p=>p.home)}" fill="none" stroke="var(--home)" stroke-width="2"/>`;
+  s+=`<polyline points="${pts(p=>Math.max(0,p.home+p.ev-p.s))}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-dasharray="4 4"/>`;
+  const nx=x(day[day.length-1].t);s+=`<line x1="${nx}" x2="${nx}" y1="${Tp}" y2="${Tp+ph}" stroke="var(--mute)" stroke-width="1"/><text x="${nx-4}" y="${Tp+12}" text-anchor="end" font-size="12" fill="var(--mute)">now</text>`}
+ s+=`<line id="xh" y1="${Tp}" y2="${Tp+ph}" stroke="var(--ink)" stroke-width="1" visibility="hidden"/></svg>`;
+ dc.querySelector('svg')?.remove();dc.insertAdjacentHTML('afterbegin',s);geo={x,L,pw,W}}
+const roD=new ResizeObserver(drawDay);roD.observe(dc);
+function hover(e){if(!geo||!day.length)return;const r=dc.getBoundingClientRect(),px=e.clientX-r.left,i=Math.round((px-geo.L)/geo.pw*95);
+ const p=day.find(d=>d.t===i);const xh=dc.querySelector('#xh');if(!p){tip.style.display='none';xh&&xh.setAttribute('visibility','hidden');return}
+ xh.setAttribute('x1',geo.x(i));xh.setAttribute('x2',geo.x(i));xh.setAttribute('visibility','visible');const g=p.home+p.ev-p.s;
+ tip.innerHTML=`<b>${hm(i)}</b><br><i class="sw" style="background:var(--sol)"></i>Solar ${f1(p.s)} kW<br><i class="sw" style="background:var(--home)"></i>Home ${f1(p.home)} kW<br><i class="sw" style="background:var(--ev)"></i>EV ${f1(p.ev)} kW<br>${g>0?'Grid import '+f1(g):'Export '+f1(-g)} kW`;
+ tip.style.display='block';const tw=tip.offsetWidth;tip.style.left=Math.min(geo.W-tw,Math.max(0,px+(px>geo.W/2?-tw-12:12)))+'px';tip.style.top='8px'}
+dc.addEventListener('pointermove',hover);dc.addEventListener('pointerleave',()=>{tip.style.display='none';dc.querySelector('#xh')?.setAttribute('visibility','hidden')});
+/* chargers */
+const MODES=[['solar','Solar only'],['mix','Solar + grid'],['fast','Fast'],['sched','Night 00–05']];
+function renderChargers(){$('chargers').innerHTML=chargers.map((c,i)=>{const kw=c.kw||0,done=c.soc>=c.target;
+ const st=!c.on?['Paused','⏸','var(--mute)']:done?['Target reached','✓','var(--good)']:kw>0?['Charging','⚡','var(--good)']:['Waiting for '+(c.mode==='sched'?'night rate':'surplus'),'◷','var(--warn)'];
+ const left=Math.max(0,(c.target-c.soc)/100*c.cap),eta=kw>0?left/kw:null;
+ return `<article class="ch"><header><h3>${esc(c.name)}</h3><span class="st" style="color:${st[2]}">${st[1]} ${st[0]}</span></header><div class="note">${esc(c.car)}</div>
+ <div class="row3"><div><b>${f1(kw)} kW</b><span>power</span></div><div><b>${c.soc.toFixed(0)}%</b><span>battery</span></div><div><b>${eta==null?'–':eta<1?Math.round(eta*60)+' min':f1(eta)+' h'}</b><span>to ${c.target}%</span></div></div>
+ <div class="meter" role="meter" aria-valuenow="${c.soc.toFixed(0)}" aria-valuemin="0" aria-valuemax="100" aria-label="Battery level"><i style="width:${c.soc}%"></i><u style="left:${c.target}%"></u></div>
+ <label class="t">Charge to <input type="range" min="50" max="100" step="5" value="${c.target}" data-i="${i}" data-k="target" aria-label="Target charge for ${esc(c.name)}"> <b>${c.target}%</b></label>
+ <div class="seg" role="group" aria-label="Charging mode">${MODES.map(m=>`<button data-i="${i}" data-m="${m[0]}" aria-pressed="${c.mode===m[0]}">${m[1]}</button>`).join('')}
+ <button data-i="${i}" data-p="1">${c.on?'Pause':'Resume'}</button></div></article>`}).join('')}
+$('chargers').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const c=chargers[b.dataset.i];
+ if(b.dataset.m)c.mode=b.dataset.m;if(b.dataset.p)c.on=!c.on;save();render()});
+$('chargers').addEventListener('change',e=>{const t=e.target;if(t.dataset.k){chargers[t.dataset.i].target=+t.value;save();render()}});
+/* week + sessions (static sample) */
+const days=['Mon','Tue','Wed','Thu','Fri','Sat','Sun'],wk=days.map((d,i)=>({d,g:[38.2,41.5,22.7,35.9,44.1,39.4,30.8][i],u:[31.4,36.8,29.9,28.3,40.2,46.1,33.5][i]}));
+const wm=Math.max(...wk.flatMap(w=>[w.g,w.u]));
+$('week').innerHTML=wk.map(w=>`<div class="wd" title="${w.d}: generated ${w.g} kWh, used ${w.u} kWh"><span>${w.d}</span><div class="bars"><i style="width:${w.g/wm*100}%;background:var(--sol)"></i><i style="width:${w.u/wm*100}%;background:var(--home)"></i></div><em>${w.g} / ${w.u}</em></div>`).join('');
+const S=[['Sun 6 Dec','Driveway',18.4,.92],['Sun 6 Dec','Garage',24.1,0],['Sat 5 Dec','Driveway',12.7,.81],['Fri 4 Dec','Garage',31.0,.12],['Thu 3 Dec','Driveway',9.6,1],['Wed 2 Dec','Garage',20.3,0]];
+$('sess').innerHTML=S.map(r=>{const cost=r[2]*(1-r[3])*IMP+r[2]*r[3]*EXP;return `<tr><td>${r[0]}</td><td>${r[1]}</td><td class="n">${r[2].toFixed(1)} kWh</td><td class="n">${Math.round(r[3]*100)}%</td><td class="n">${cost.toFixed(2)}</td></tr>`}).join('');
+/* own data */
+$('load').onclick=()=>{const rows=$('csv').value.trim().split(/\r?\n/).slice(1),out=[];for(const r of rows){const[t,s,h,e]=r.split(',').map(x=>x.trim());const m=/^(\d{1,2}):(\d{2})$/.exec(t||'');
+ if(!m||[s,h,e].some(v=>isNaN(+v)))continue;const idx=Math.round((+m[1]*60+ +m[2])/15);if(idx<96)out.push({t:idx,s:+s,home:+h,ev:+e})}
+ if(!out.length){$('msg').textContent='No valid rows found. Check the header and HH:MM times.';return}out.sort((a,b)=>a.t-b.t);day=out;custom=true;$('msg').textContent=`Loaded ${out.length} rows.`;render()};
+$('reset').onclick=()=>{custom=false;build();$('msg').textContent='Sample data restored.';render()};
+/* live tick */
+setInterval(()=>{if(custom)return;const p=day[day.length-1];if(!p)return;const j=()=>1+(Math.random()-.5)*.08;p.s=Math.max(0,p.s*j());p.home=Math.max(.3,p.home*j());
+ for(const c of chargers){if(c.kw>0)c.soc=Math.min(100,c.soc+c.kw*(5/3600)/c.cap*100*60)}render()},5000);
+render();
+}
+</script>
+</body>
+</html>
